@@ -3,7 +3,7 @@ import Pinpoint.Units
 /-!
 The Pinpoint record and the only parser.
 
-`Identity` makes the illegal combinations unrepresentable. `parse` is the boundary that reads a raw record into that type. A missing velocity is `none`. A present velocity of zero is a real velocity.
+`Identity` makes the illegal combinations unrepresentable. `parse` is the boundary that reads a raw record into that type. A missing velocity is `none`. A present velocity of zero is a real velocity. A star carries a positive source id and a light-time role, emission or arrival.
 -/
 
 namespace Pinpoint
@@ -40,10 +40,16 @@ deriving Repr, BEq, DecidableEq
 def DomesMark.ok (mark : DomesMark) : Bool :=
   !mark.number.isEmpty && !mark.mark.isEmpty
 
+inductive LightTime where
+  | emission
+  | arrival
+deriving Repr, BEq, DecidableEq
+
 inductive Identity where
   | crust (anchor : DomesMark)
   | bodyGrid (body : NaifId)
   | comoving (target : NaifId)
+  | star (sourceId : Nat) (role : LightTime)
   | inertial
 deriving Repr, BEq, DecidableEq
 
@@ -95,6 +101,7 @@ inductive KindTag where
   | crust
   | bodyGrid
   | comoving
+  | star
   | inertial
 deriving Repr, BEq, DecidableEq
 
@@ -113,6 +120,8 @@ structure Raw where
   anchor : Option DomesMark := none
   body : Option Int := none
   target : Option Int := none
+  sourceId : Option Nat := none
+  lightTime : Option LightTime := none
   posCov : Option PosCov := some PosCov.zeros
 deriving Repr, BEq, DecidableEq
 
@@ -126,9 +135,12 @@ inductive ParseError where
   | crustForbidsOther
   | bodyGridNeedsBody
   | bodyGridForbidsAnchor
-  | bodyGridForbidsTarget
+  | bodyGridForbidsOther
   | comovingNeedsTarget
   | comovingForbidsOther
+  | starNeedsSource
+  | starNeedsLightTime
+  | starForbidsOther
   | inertialForbidsBody
   | inertialForbidsAnchor
   | missingPosCov
@@ -141,23 +153,35 @@ def identityOf (r : Raw) : Except ParseError Identity :=
       | none => .error .crustNeedsAnchor
       | some mark =>
           if !mark.ok then .error .crustNeedsAnchor
-          else if r.body.isSome || r.target.isSome then .error .crustForbidsOther
+          else if r.body.isSome || r.target.isSome || r.sourceId.isSome || r.lightTime.isSome then
+            .error .crustForbidsOther
           else .ok (.crust mark)
   | .bodyGrid =>
       if r.anchor.isSome then .error .bodyGridForbidsAnchor
-      else if r.target.isSome then .error .bodyGridForbidsTarget
+      else if r.target.isSome || r.sourceId.isSome || r.lightTime.isSome then
+        .error .bodyGridForbidsOther
       else
         match r.body with
         | none => .error .bodyGridNeedsBody
         | some id => .ok (.bodyGrid { id })
   | .comoving =>
-      if r.anchor.isSome || r.body.isSome then .error .comovingForbidsOther
+      if r.anchor.isSome || r.body.isSome || r.sourceId.isSome || r.lightTime.isSome then
+        .error .comovingForbidsOther
       else
         match r.target with
         | none => .error .comovingNeedsTarget
         | some id => .ok (.comoving { id })
+  | .star =>
+      if r.anchor.isSome || r.body.isSome || r.target.isSome then .error .starForbidsOther
+      else
+        match r.sourceId, r.lightTime with
+        | some 0, _ => .error .starNeedsSource
+        | none, _ => .error .starNeedsSource
+        | some _, none => .error .starNeedsLightTime
+        | some sourceId, some role => .ok (.star sourceId role)
   | .inertial =>
-      if r.body.isSome || r.target.isSome then .error .inertialForbidsBody
+      if r.sourceId.isSome || r.lightTime.isSome || r.body.isSome || r.target.isSome then
+        .error .inertialForbidsBody
       else if r.anchor.isSome then .error .inertialForbidsAnchor
       else .ok .inertial
 
@@ -318,6 +342,28 @@ theorem body_grid_ok :
 theorem comoving_ok :
     identityIs { exampleRaw with kind := .comoving, target := some naifMoon.id }
         (.comoving naifMoon) = true := by
+  native_decide
+
+theorem star_needs_source :
+    rejects { exampleRaw with kind := .star, lightTime := some .arrival } .starNeedsSource = true := by
+  native_decide
+
+theorem star_rejects_zero_source :
+    rejects { exampleRaw with kind := .star, sourceId := some 0, lightTime := some .arrival }
+        .starNeedsSource = true := by
+  native_decide
+
+theorem star_needs_light_time :
+    rejects { exampleRaw with kind := .star, sourceId := some 1 } .starNeedsLightTime = true := by
+  native_decide
+
+theorem star_ok :
+    identityIs { exampleRaw with kind := .star, sourceId := some 1, lightTime := some .emission }
+        (.star 1 .emission) = true := by
+  native_decide
+
+theorem inertial_rejects_light_time :
+    rejects { exampleRaw with lightTime := some .arrival } .inertialForbidsBody = true := by
   native_decide
 
 theorem inertial_ok : identityIs exampleRaw .inertial = true := by
