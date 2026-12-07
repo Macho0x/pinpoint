@@ -4,6 +4,29 @@ Pinpoint is one destination a vehicle can accept. The instant is a two-part date
 
 Another project uses the name Pinpoint for application performance management. This repository is the barycentric destination record.
 
+## Select this destination
+
+The coordinates below are one destination. The instant is `T_0` plus 10000 days. The position is the origin of the barycentric frame, in TCB metres. Take this record when the vehicle should go to that instant and that origin.
+
+```
+tcb        day 2453144, fraction 5003725 / 10^7
+x          0 m
+y          0 m
+z          0 m
+identity   inertial
+velocity   omitted
+bundle     example-origin
+posCov     0 on each of the six components, in square metres
+```
+
+`selectedRaw` stores that record. `parse` accepts it. The instant is `plus10000`. `two_part_plus_10000_days` proves the offset is 10000 days.
+
+`example-origin` is the bundle id on this record. It names no ephemeris file. The origin is the solar-system barycenter when the loaded bundle says the frame origin is that barycenter.
+
+The velocity field is omitted. An omitted velocity stays unknown. A present velocity of zero is a real velocity.
+
+The Earth-Moon kilometre figure in [SPEC.md](SPEC.md) is an illustration of two centers. It is not a destination in this package.
+
 ## The record
 
 The stored instant is an integer Julian day plus a fraction of a day. The fraction has its own magnitude, so a later digit in the day count cannot move it.

@@ -1,4 +1,5 @@
 import Pinpoint.Units
+import Pinpoint.Time
 
 /-!
 The Pinpoint record and the only parser.
@@ -367,6 +368,44 @@ theorem inertial_rejects_light_time :
   native_decide
 
 theorem inertial_ok : identityIs exampleRaw .inertial = true := by
+  native_decide
+
+/-- Frame origin at `T_0` plus 10000 days. The README tells a reader to select this destination. -/
+def selectedRaw : Raw where
+  day := plus10000.day
+  fracNum := plus10000.fracNum
+  fracExp := plus10000.fracExp
+  x := { num := 0, den := 1 }
+  y := { num := 0, den := 1 }
+  z := { num := 0, den := 1 }
+  velocity := none
+  velCov := none
+  bundle := some "example-origin"
+  kind := .inertial
+  anchor := none
+  body := none
+  target := none
+  sourceId := none
+  lightTime := none
+  posCov := some PosCov.zeros
+
+def selectedIs (expected : Pinpoint) : Bool :=
+  match parse selectedRaw with
+  | .ok got => got == expected
+  | .error _ => false
+
+theorem selected_parses :
+    selectedIs {
+      tcb := plus10000
+      x := { frac := { num := 0, den := 1 } }
+      y := { frac := { num := 0, den := 1 } }
+      z := { frac := { num := 0, den := 1 } }
+      vel := none
+      bundle := { value := "example-origin" }
+      identity := .inertial
+      posCov := PosCov.zeros
+      velCov := none
+    } = true := by
   native_decide
 
 end Pinpoint
