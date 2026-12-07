@@ -1,0 +1,6 @@
+name = "pinpoint"
+version = "0.1.0"
+defaultTargets = ["Pinpoint"]
+
+[[lean_lib]]
+name = "Pinpoint"
