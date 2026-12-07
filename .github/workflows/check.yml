@@ -1,0 +1,16 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build Pinpoint
+        uses: leanprover/lean-action@v1
+      - name: Measure binary64 ticks
+        run: python3 scripts/float_ticks.py
