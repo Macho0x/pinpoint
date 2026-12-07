@@ -67,6 +67,8 @@ def main() -> int:
 
     calendar = tdb_minus_tcb(182369996275, 10**7)
     assert dec_str(-calendar[0], calendar[1]) == "24.43124526477054186688"
+    assert dec_str(182369996275, 10**7) == "18236.9996275"
+    assert dec_str(24431445003725, 10**7) == "2443144.5003725"
 
     # Difference of those two TCB-minus-TDB values. Denominators are 10^17 and 10^24.
     gap_num = 2443124576378982400 * 10**7 - 24431245264770541866880000
