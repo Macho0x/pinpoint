@@ -6,8 +6,9 @@ TCB-compatible metres, and the speed conversion that does not use the position s
 
 One SI astronomical unit of TDB-compatible length stores as
 `149597870700 × 10^17 / (10^17 − 1550519768)` metres.
-Rounding that quotient half up to four decimal places gives `149597873019.5446`.
-The remainder is not a tie.
+The four-decimal display is `149597873019.5446`.
+The remainder is past one half, so this is not a tie.
+Truncation toward zero would leave `149597873019.5445`.
 -/
 namespace Pinpoint
 
@@ -22,7 +23,7 @@ def tdbAu : Frac where
 def storedAu : TcbMetres :=
   scaleTdbMetres tdbAu
 
-theorem stored_au_rounds_half_up :
+theorem stored_au_four_decimals :
     storedAu.frac.num * 10000 / storedAu.frac.den = 1495978730195445 ∧
       storedAu.frac.num * 10000 % storedAu.frac.den = 93675575976056760 ∧
       storedAu.frac.den = 99999998449480232 ∧
@@ -30,8 +31,8 @@ theorem stored_au_rounds_half_up :
       storedAu.frac.num * 10000 / storedAu.frac.den + 1 = 1495978730195446 := by
   native_decide
 
-/-- The exact gain is `AU × L_B / (1 − L_B)`. Its four-decimal rounding is `2319.5446` metres. -/
-theorem gain_rounds_half_up :
+/-- The exact gain is `AU × L_B / (1 − L_B)`. Its four-decimal display is `2319.5446` metres. -/
+theorem gain_four_decimals :
     siAu * lBNum * 10000 / posDen = 23195445 ∧
       2 * (siAu * lBNum * 10000 % posDen) > posDen ∧
       siAu * lBNum * 10000 / posDen + 1 = 23195446 := by
