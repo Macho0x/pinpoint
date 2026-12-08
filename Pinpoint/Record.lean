@@ -408,4 +408,25 @@ theorem selected_parses :
     } = true := by
   native_decide
 
+/-- One sentence for each rejection. The order of `parse` is unchanged. -/
+def ParseError.text : ParseError → String
+  | .missingBundle => "The bundle id is missing or empty."
+  | .badFraction => "The fraction of the day is below 0 or at least 1."
+  | .badCoordinate => "A coordinate denominator is 0 or negative."
+  | .badVelocity => "A velocity denominator is 0 or negative."
+  | .velocityCovWithoutVelocity => "A velocity covariance is present and the velocity is omitted."
+  | .crustNeedsAnchor => "A crust destination needs a non-empty DOMES number and mark."
+  | .crustForbidsOther => "A crust destination cannot carry a body, target, source id, or light-time role."
+  | .bodyGridNeedsBody => "A bodyGrid destination needs a NAIF id."
+  | .bodyGridForbidsAnchor => "A bodyGrid destination cannot carry a DOMES anchor."
+  | .bodyGridForbidsOther => "A bodyGrid destination cannot carry a target, source id, or light-time role."
+  | .comovingNeedsTarget => "A comoving destination needs a NAIF target id."
+  | .comovingForbidsOther => "A comoving destination cannot carry an anchor, body, source id, or light-time role."
+  | .starNeedsSource => "A star destination needs a source id greater than 0."
+  | .starNeedsLightTime => "A star destination needs a light-time role, emission or arrival."
+  | .starForbidsOther => "A star destination cannot carry an anchor, body, or target."
+  | .inertialForbidsBody => "An inertial destination cannot carry a body, target, source id, or light-time role."
+  | .inertialForbidsAnchor => "An inertial destination cannot carry a DOMES anchor."
+  | .missingPosCov => "The position covariance is missing."
+
 end Pinpoint

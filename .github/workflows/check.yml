@@ -14,3 +14,5 @@ jobs:
         uses: leanprover/lean-action@v1
       - name: Measure binary64 ticks
         run: python3 scripts/float_ticks.py
+      - name: Check the reference bundle
+        run: python3 scripts/reference_check.py

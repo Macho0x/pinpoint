@@ -134,6 +134,8 @@ The rearranged form `(1 - L_B) * τ + TDB_0 - τ` in binary64, minus the exact T
 
 For `inertial`, a body, target, source id, or light-time role is reported before an anchor. For `star`, a source id of 0 is reported before a missing light-time role.
 
+`ParseError.text` is one sentence for each error above. `parse_error_texts` checks five of those sentences.
+
 `unknown_velocity_is_not_zero` and `present_zero_velocity` cover the velocity flag. `earth_is_not_the_barycenter` proves that NAIF 399 and NAIF 3 are different ids.
 
 ## Identifiers
@@ -164,9 +166,55 @@ The following kilometre offset is an illustration, not a defining constant. The 
 
 A UTC timestamp becomes TAI by this table. Terrestrial Time is that TAI plus `ttMinusTai`. The periodic series from Terrestrial Time to TDB is not in this package.
 
-## Bundle id
+## Simple constructor
 
-One bundle id means the following external inputs match. The files stay outside this package, and the package stores only the id.
+`pinpoint` builds one record from a time, a place, and a bundle. The bundle argument defaults to `referenceBundle`. [EXAMPLES.md](EXAMPLES.md) is the worked path for each place.
+
+The time is one of three forms.
+
+| Form | Lean constructor | What it means |
+| --- | --- | --- |
+| Civil UTC | `When.civilUtc` | A Gregorian date and a clock. Years 1 through 9999. |
+| TT | `When.tt` | A two-part Julian date on the TT scale. |
+| TCB | `When.tcb` | A two-part Julian date already on the TCB scale. It is stored as given. |
+
+`gregorianOk` checks the month length, including the Gregorian leap day. `CivilDate.valid` does not. A date such as 2026-02-29 is `invalidCivilDate` before the leap table is consulted. A clock needs an hour from 0 to 23, a minute from 0 to 59, and a second in `[0, 60)`. This table has no leap second, so a second of 60 is rejected.
+
+For civil UTC and for TT, the constructor solves the linear formula below and rounds the result. A caller who already holds a TCB two-part date does not pass through that rounding.
+
+The place is one of four forms. The identity on the stored record is the right-hand column. `comoving` is not produced by `pinpoint`.
+
+| Place | Stored identity | Where the metres come from |
+| --- | --- | --- |
+| `inertial` | `inertial` | The caller. Already TCB-compatible metres. |
+| `crust` | `crust` | One recorded row for that DOMES mark at that TCB. |
+| `body` | `bodyGrid` | One recorded row for that NAIF id, plus the caller's barycentric offset. |
+| `star` | `star` | One recorded row for that source id and light-time role at that TCB. |
+
+The body offset is three `TcbMetres` added componentwise in the barycentric frame. It is not a body-fixed vector. An offset of zero is the body center. `example_earth_offset` adds one metre to the Earth row.
+
+Velocity is omitted. `posCov` is `PosCov.zeros`. That zero is an uncertainty of zero on each component. It is not an omitted covariance. `velCov` is omitted. A measured velocity or a covariance is a `parse` input, not a `pinpoint` input.
+
+`SimpleError.text` and `CalendarError.text` are the sentences for a missing row, a civil date outside the leap table, a date that is not Gregorian, and an empty DOMES mark. A missing row does not start an integration. An empty mark is `ParseError.crustNeedsAnchor`, reported before the lookup.
+
+## Linear TT and TCB
+
+`calendar_2026_12_07` evaluates `tcbMinusTdb` at the day offset from `T_0` to 2026-12-07 00:00 TT. The simple constructor does not use that substitution. It solves `tdbMinusTcb` for the TCB Julian date, with the periodic TDB-minus-TT term set to zero, so the TDB reading is taken equal to the TT reading.
+
+```text
+JD_TCB = T_0 + (JD_TT - T_0 - TDB_0 / 86400) / (1 - L_B)
+JD_TT  = T_0 + (1 - L_B) * (JD_TCB - T_0) + TDB_0 / 86400
+```
+
+`linear_round_trip` proves that the second equation recovers the TT Julian date of 2026-12-07 00:00:00 UTC before rounding. Under `bulletinC72` that UTC instant is 69.184 SI seconds after 00:00 TT, which is `8648 / 125` seconds. `event_tt_is_69_184_seconds` is that split. This is not the 00:00 TT instant used by `calendar_2026_12_07`. Those two instants differ by 69.184 seconds.
+
+`quantizeJd` stores the solved TCB date as a `TwoPart` at `10^-18` day. The integer day is the floor. The fraction is the nearest multiple of `10^-18`. A tie rounds away from zero. Half of that quantum is `4.32 × 10^-14` seconds. `event_tcb_two_part` is the stored date of the UTC example: day `2461381`, fraction `501083509799957100 / 10^18`. `event_quantized_round_trip` proves that feeding that stored date back through the forward equation misses the original TT Julian date by less than `10^-12` seconds.
+
+J2016.0 is the TT Julian date 2457389, which is 2016-01-01 12:00 TT. `star_epoch_tcb_two_part` is its quantized TCB. The leap table does not cover 2016, so that example is a TT input, not a civil UTC input.
+
+## Bundle contract
+
+One bundle id means the following external inputs match. The files stay outside this package. `Bundle` stores the id, a non-empty statement of each input, the leap-second table, and the recorded rows the examples look up. `reference_bundle_ok` checks that `referenceBundle` has those statements, that every row has a positive denominator, and that each lookup key occurs once.
 
 - The axis realization, an ICRF release.
 - The ephemeris file hash, its time argument, and its length unit.
@@ -180,11 +228,39 @@ One bundle id means the following external inputs match. The files stay outside 
 - The name and version of the TDB-minus-TT software.
 - `L_B`, `L_G`, `TDB_0`, `T_0`, the SI astronomical unit, `c`, and Earth's gravitational potential `W_0`.
 - The tolerance the bundle claims.
+- Any recorded body, crust, or star state the caller expects `pinpoint` to find. A state is one TCB and one barycentric triple. The package does not interpolate between rows.
 
-The reference implementation of the periodic TDB-minus-TT series is SOFA `iauDtdb`, also published as ERFA `eraDtdb`. The bundle names the software and the version it actually used.
+The reference implementation of the periodic TDB-minus-TT series is SOFA `iauDtdb`, also published as ERFA `eraDtdb`. The bundle names the software and the version it actually used. `referenceBundle` sets that series to omitted and says so in `tdbMinusTt`.
+
+`L_B`, `TDB_0`, `T_0`, the SI astronomical unit, and `c` in the reference bundle are the constants in this package. `L_G` stays unused, as in `tdbMinusTcb`. The reference bundle does not carry a value of `W_0`.
+
+The library computes the linear time conversion, the `10^-18` day rounding, the identity, `scaleTdbMetres` when the row was built from a TDB-compatible length, and the componentwise barycentric offset. It looks up a recorded row.
+
+The library does not compute an ephemeris state, an Earth orientation, a solid tide, a light-time iteration, a velocity, or a covariance. A missing row is an error.
+
+## Reference bundle
+
+`referenceBundle` has the id `reference-snapshot`. Its leap table is `bulletinC72`. It has four recorded inputs, all checked by `lake build` and by `scripts/reference_check.py`.
+
+| Row | Key | Instant | Length |
+| --- | --- | --- | --- |
+| Earth center | NAIF 399 | TCB of 2026-12-07 00:00:00 UTC | `scaleTdbMetres` of the Horizons kilometres |
+| GRAS crust | DOMES `10002M006`, mark `BRASS NAIL` | The same TCB | `scaleTdbMetres` of the Horizons site reduction |
+| Inertial | none | The same TCB, supplied by the caller | `storedAu` on the x axis in the example |
+| Sirius B | Gaia DR3 `2947050466531873024`, role `emission` | TCB of J2016.0 | Nearest SI metre of the catalog reduction. `scaleTdbMetres` is not applied. |
+
+The GRAS catalog triple is a separate `SiteCatalog` value. Its components are `Frac` terrestrial metres, not `TcbMetres`. No function converts that `Frac` into a stored coordinate. `gras_barycentric_is_not_the_itrs_triple` proves the three stored components differ from the three catalog components. The catalog figures are the approximate ITRF metres in the IGS site log `gras.log` prepared 2023-07-13, labeled there as IGS2020.
+
+The barycentric GRAS row is the Horizons geometric ICRF position of that site-log geodetic point. Horizons named ITRF93 as the pole and equator. The row applies no plate motion from the site-log epoch to 2026. The digits are the printed Horizons digits, not a millimetre survey.
+
+DE441 body and crust kilometres are treated as TDB-compatible lengths and scaled. The Gaia row is a direction and a parallax in the ICRS, converted with the SI astronomical unit. That is a BCRS length, so it is not passed through `scaleTdbMetres`. The parallax uncertainty dominates that choice. [EXAMPLES.md](EXAMPLES.md) records the queries and the omission.
+
+SPK id 1000036 is 1P/Halley in the Horizons small-body index. The reference bundle has no Halley row. The JPL solution that index points at has a data arc ending in 1994. A comet center uses the same `body` constructor once a bundle row exists for its NAIF id. The reference body row is Earth, which DE441 contains at the example instant.
 
 ## Outside this package
 
 The ephemeris, the frame series, the catalogs, and the periodic TDB-minus-TT series stay in the files the bundle names. A pulsar arrival stays a constraint until an estimator named by the bundle emits a Pinpoint.
 
-Orbit determination, GNSS processing, and a galactic mass model stay in those named files. Two readers of one bundle that pass the acceptance rows above agree on the unit, the time argument, the body, and the reported uncertainty. The remaining difference is the error of the named ephemeris, frame, and catalog.
+Orbit determination, GNSS processing, and a galactic mass model stay in those named files. Two-body integration, N-body propagation, and non-gravitational force models stay there too. The record is one checked snapshot. It does not advance a state to a later time.
+
+Two readers of one bundle that pass the acceptance rows above agree on the unit, the time argument, the body, and the reported uncertainty. The remaining difference is the error of the named ephemeris, frame, and catalog.
